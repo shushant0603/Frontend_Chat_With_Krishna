@@ -73,6 +73,14 @@ function GitaLibrary() {
   const [loadError, setLoadError] = useState(false)
   const [expandedWordNoteId, setExpandedWordNoteId] = useState(null)
   const [shareStatus, setShareStatus] = useState('')
+  const [isMobileViewport, setIsMobileViewport] = useState(() => (
+    typeof window !== 'undefined' ? window.matchMedia('(max-width: 1023px)').matches : false
+  ))
+  const [mobileView, setMobileView] = useState('home') // home | chapters | shlokas | stories
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const [mobileShlokaLayout, setMobileShlokaLayout] = useState('card') // card | list
+  const [mobileCardIndex, setMobileCardIndex] = useState(0)
+  const touchStartXRef = useRef(null)
   const [favorites, setFavorites] = useState(() => {
     try {
       const saved = localStorage.getItem(FAVORITES_STORAGE_KEY)
@@ -89,6 +97,14 @@ function GitaLibrary() {
   const musicRef = useRef(null)
   const librarySectionRef = useRef(null)
   const searchInputRef = useRef(null)
+
+  useEffect(() => {
+    const mediaQuery = window.matchMedia('(max-width: 1023px)')
+    const handleMediaChange = (event) => setIsMobileViewport(event.matches)
+    setIsMobileViewport(mediaQuery.matches)
+    mediaQuery.addEventListener('change', handleMediaChange)
+    return () => mediaQuery.removeEventListener('change', handleMediaChange)
+  }, [])
 
   useEffect(() => {
     try {
@@ -296,6 +312,21 @@ function GitaLibrary() {
     return storyChapters.find((item) => String(item.chapter_number) === String(chapter)) || null
   }, [storyChapters, chapter])
 
+  const selectChapter = (nextChapter, nextMobileView = null) => {
+    setQuery('')
+    setChapter(nextChapter)
+    setMobileCardIndex(0)
+    if (nextMobileView) {
+      setMobileView(nextMobileView)
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+    }
+  }
+
+  const selectFilterTab = (nextTab) => {
+    setActiveTab(nextTab)
+    setMobileCardIndex(0)
+  }
+
   const openVerse = (verse) => {
     stopAudio()
     setSelected(verse)
@@ -315,11 +346,19 @@ function GitaLibrary() {
         setChapter(target.Chapter)
         setActiveTab('all')
         setQuery('')
+        setMobileCardIndex(0)
         openVerse(target)
         return
       }
     }
     setQuery(chip.value)
+    setMobileCardIndex(0)
+    if (isMobileViewport) {
+      setMobileShlokaLayout('list')
+      setMobileView('shlokas')
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+      return
+    }
     librarySectionRef.current?.scrollIntoView({ behavior: 'smooth' })
   }
 
@@ -335,23 +374,207 @@ function GitaLibrary() {
     ? (language === 'hi' ? 'सम्पूर्ण भगवद्गीता के ७०१ श्लोक' : 'All 701 verses across 18 chapters')
     : (activeStoryChapter?.chapter_summary || chapterSubtitlesHi[activeChapterIndex] || '')
 
+  const activeChapterArtwork = !query.trim() && chapter !== 'all' && ILLUSTRATED_CHAPTERS.has(Number(chapter))
+    ? `/chapters/ch-${Number(chapter)}.jpg`
+    : '/chapters/ch-2.jpg'
+
+  const filterTabsList = [
+    { id: 'all', label: language === 'hi' ? `सभी श्लोक (${formatNum(chapterBaseVerses.length)})` : `All (${chapterBaseVerses.length})` },
+    { id: 'range1', label: language === 'hi' ? 'श्लोक १ - १०' : 'Verses 1 - 10' },
+    { id: 'range2', label: language === 'hi' ? 'श्लोक ११ - २०' : 'Verses 11 - 20' },
+    ...(chapterBaseVerses.some((v) => Number(v.Verse) > 20)
+      ? [{ id: 'range3', label: language === 'hi' ? 'श्लोक २१+' : 'Verses 21+' }]
+      : []),
+    { id: 'key', label: language === 'hi' ? 'महत्वपूर्ण श्लोक' : 'Key Shlokas' },
+    { id: 'favorites', label: language === 'hi' ? `पसंदीदा (${formatNum(favorites.length)})` : `Saved (${favorites.length})` },
+    ...(!isMobileViewport && activeStoryChapter
+      ? [{ id: 'story', label: language === 'hi' ? `कथा प्रसंग (${formatNum(activeStoryChapter.scenes?.length || 0)})` : `Stories (${activeStoryChapter.scenes?.length || 0})` }]
+      : []),
+  ]
+
+  const safeCardIndex = Math.min(mobileCardIndex, Math.max(filteredVerses.length - 1, 0))
+  const activeMobileVerse = filteredVerses[safeCardIndex] || null
+
+  const switchMobileTab = (nextView) => {
+    setSelected(null)
+    setMobileMenuOpen(false)
+    if (nextView === 'stories' && chapter === 'all') {
+      setChapter('1')
+    }
+    if (nextView !== 'shlokas' && activeTab === 'story') {
+      setActiveTab('all')
+    }
+    setMobileView(nextView)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  const renderShlokaCard = (verse, options = {}) => {
+    const { isFocusCard = false } = options
+    const speaker = extractSpeaker(verse.Shloka)
+    const isFav = favorites.includes(verse.ID)
+    const isWordOpen = expandedWordNoteId === verse.ID
+    const meaningText = language === 'hi'
+      ? cleanMeaningText(verse.HinMeaning)
+      : verse.EngMeaning
+
+    return (
+      <article className={`gita-shloka-card ${isFocusCard ? 'is-focus-card' : ''}`} key={verse.ID}>
+        <div className="gita-shloka-card-top">
+          <div className="gita-shloka-card-badges">
+            <span className="gita-verse-label">
+              {language === 'hi'
+                ? `अध्याय ${formatNum(verse.Chapter)} · श्लोक ${formatNum(verse.Verse)}`
+                : `Chapter ${verse.Chapter} · Verse ${verse.Verse}`}
+            </span>
+            {speaker && <span className="gita-speaker-pill">{speaker}</span>}
+          </div>
+
+          <div className="gita-card-icon-actions">
+            <button
+              type="button"
+              onClick={(e) => toggleVerseAudio(verse, e)}
+              disabled={loadingVerseId === verse.ID}
+              className={speakingVerseId === verse.ID ? 'active' : ''}
+              title={speakingVerseId === verse.ID ? 'सुनना रोकें' : 'श्लोक सुनें'}
+              aria-label="श्लोक सुनें"
+            >
+              {loadingVerseId === verse.ID ? '…' : speakingVerseId === verse.ID ? '⏹' : '🔊'}
+            </button>
+            <button
+              type="button"
+              onClick={(e) => toggleFavorite(verse.ID, e)}
+              className={isFav ? 'active' : ''}
+              title={isFav ? 'पसंदीदा से हटाएँ' : 'पसंदीदा में सहेजें'}
+              aria-label="पसंदीदा"
+            >
+              {isFav ? '★' : '☆'}
+            </button>
+            <button
+              type="button"
+              onClick={(e) => handleShareVerse(verse, e)}
+              title="श्लोक साझा करें / कॉपी करें"
+              aria-label="साझा करें"
+            >
+              {shareStatus === verse.ID ? '✓' : '↗'}
+            </button>
+          </div>
+        </div>
+
+        <div className="gita-shloka-sanskrit" onClick={() => openVerse(verse)}>
+          {verse.Shloka}
+        </div>
+
+        {isFocusCard && verse.Transliteration && (
+          <p className="gita-focus-translit">{verse.Transliteration}</p>
+        )}
+
+        <div className="gita-shloka-meaning-box">
+          {meaningText}
+        </div>
+
+        <div className="gita-shloka-card-links">
+          <button type="button" onClick={() => openVerse(verse)}>
+            {language === 'hi' ? 'व्याख्या व भावार्थ' : 'Full Meaning'}
+          </button>
+          {verse.WordMeaning && (
+            <>
+              <span>•</span>
+              <button
+                type="button"
+                onClick={() => setExpandedWordNoteId(isWordOpen ? null : verse.ID)}
+              >
+                {language === 'hi' ? 'शब्दार्थ व टिप्पणी' : 'Word Meaning'}
+              </button>
+            </>
+          )}
+          <span>•</span>
+          <button type="button" onClick={(e) => toggleVerseAudio(verse, e)}>
+            {speakingVerseId === verse.ID
+              ? (language === 'hi' ? 'ऑडियो रोकें' : 'Stop Audio')
+              : (language === 'hi' ? 'ऑडियो सुनें' : 'Listen')}
+          </button>
+          <span>•</span>
+          <button type="button" onClick={(e) => askKrishnaAboutVerse(verse, e)}>
+            {language === 'hi' ? 'कृष्ण से पूछें' : 'Ask Krishna'}
+          </button>
+        </div>
+
+        {isWordOpen && verse.WordMeaning && (
+          <div className="gita-inline-word-meaning">
+            {verse.WordMeaning}
+          </div>
+        )}
+      </article>
+    )
+  }
+
+  const renderStoryList = () => (
+    <div className="gita-story-list">
+      {activeStoryChapter?.scenes?.map((scene) => (
+        <article className="gita-story-card" key={scene.scene_id}>
+          <div className="gita-story-head">
+            <span className="gita-verse-pill">प्रसंग {formatNum(scene.scene_number)} · श्लोक {scene.shloka_range}</span>
+            {scene.speakers?.length > 0 && (
+              <span className="gita-speaker-pill">{scene.speakers.join(', ')}</span>
+            )}
+          </div>
+          <h4>{scene.title}</h4>
+          <p className="gita-story-body">{scene.story}</p>
+          {scene.key_takeaway && (
+            <div className="gita-story-takeaway">
+              <strong>सार:</strong> {scene.key_takeaway}
+            </div>
+          )}
+          {scene.shlokas?.length > 0 && (
+            <div className="gita-story-shloka-chips">
+              {scene.shlokas.map((s) => (
+                <button
+                  type="button"
+                  key={s.ID}
+                  onClick={() => openVerse(s)}
+                  className="gita-mini-shloka-chip"
+                >
+                  श्लोक {formatNum(s.Chapter)}.{formatNum(s.Verse)} पढ़े →
+                </button>
+              ))}
+            </div>
+          )}
+        </article>
+      ))}
+    </div>
+  )
+
   return (
-    <main className="gita-page">
+    <main className={`gita-page ${isMobileViewport ? 'has-mobile-bottom-nav' : ''}`}>
       <audio ref={musicRef} src="/audio.mp3" loop preload="none" />
 
       {/* Top Navigation */}
       <header className="gita-topbar">
         <div className="gita-topbar-inner">
           <div className="gita-topbar-left">
-            <button
-              type="button"
-              className="gita-back-btn"
-              onClick={() => navigate('/')}
-              aria-label="मुख्य पृष्ठ पर जाएँ"
-            >
-              ← <span>{language === 'hi' ? 'मुखपृष्ठ' : 'Home'}</span>
-            </button>
-            <div className="gita-brand-wrap" onClick={() => { setSelected(null); window.scrollTo({ top: 0, behavior: 'smooth' }) }}>
+            {isMobileViewport ? (
+              <button
+                type="button"
+                className="gita-menu-btn"
+                onClick={() => setMobileMenuOpen((prev) => !prev)}
+                aria-label={mobileMenuOpen ? 'मेनू बंद करें' : 'मेनू खोलें'}
+                aria-expanded={mobileMenuOpen}
+              >
+                <span className="gita-hamburger-lines" aria-hidden="true">
+                  <i /><i /><i />
+                </span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="gita-back-btn"
+                onClick={() => navigate('/')}
+                aria-label="मुख्य पृष्ठ पर जाएँ"
+              >
+                ← <span>{language === 'hi' ? 'मुखपृष्ठ' : 'Home'}</span>
+              </button>
+            )}
+            <div className="gita-brand-wrap" onClick={() => switchMobileTab('home')}>
               <img src="/logo_morpankh.png" alt="श्रीमद्भगवद्गीता" className="gita-brand-logo" />
               <span className="gita-brand-title">श्रीमद्भगवद्गीता</span>
             </div>
@@ -364,65 +587,115 @@ function GitaLibrary() {
             <button type="button" onClick={() => { setSelected(null); librarySectionRef.current?.scrollIntoView({ behavior: 'smooth' }) }}>
               {language === 'hi' ? 'अध्याय' : 'Chapters'}
             </button>
-            <button type="button" onClick={() => { setSelected(null); setActiveTab('all'); librarySectionRef.current?.scrollIntoView({ behavior: 'smooth' }) }}>
+            <button type="button" onClick={() => { setSelected(null); selectFilterTab('all'); librarySectionRef.current?.scrollIntoView({ behavior: 'smooth' }) }}>
               {language === 'hi' ? 'श्लोक' : 'Shlokas'}
             </button>
-            <button type="button" onClick={() => { setSelected(null); if (chapter === 'all') setChapter('1'); setActiveTab('story'); librarySectionRef.current?.scrollIntoView({ behavior: 'smooth' }) }}>
+            <button type="button" onClick={() => { setSelected(null); if (chapter === 'all') setChapter('1'); selectFilterTab('story'); librarySectionRef.current?.scrollIntoView({ behavior: 'smooth' }) }}>
               {language === 'hi' ? 'कथा संग्रह' : 'Stories'}
             </button>
           </nav>
 
           <div className="gita-topbar-actions">
-            <button
-              type="button"
-              className="gita-ask-ai-btn"
-              onClick={() => navigate('/chat')}
-            >
-              <span aria-hidden="true">✦</span>
-              <span className="gita-ask-ai-full">{language === 'hi' ? 'कृष्ण से पूछें AI' : 'Ask Krishna AI'}</span>
-              <span className="gita-ask-ai-short">{language === 'hi' ? 'AI' : 'AI'}</span>
-              <span aria-hidden="true">💬</span>
-            </button>
+            {!isMobileViewport ? (
+              <>
+                <button
+                  type="button"
+                  className="gita-ask-ai-btn"
+                  onClick={() => navigate('/chat')}
+                >
+                  <span aria-hidden="true">✦</span>
+                  <span className="gita-ask-ai-full">{language === 'hi' ? 'कृष्ण से पूछें AI' : 'Ask Krishna AI'}</span>
+                  <span className="gita-ask-ai-short">AI</span>
+                  <span aria-hidden="true">💬</span>
+                </button>
 
-            <div className="gita-lang-switch" role="group" aria-label="Language">
-              <button type="button" className={language === 'hi' ? 'active' : ''} onClick={() => setLanguage('hi')}>HI</button>
-              <button type="button" className={language === 'en' ? 'active' : ''} onClick={() => setLanguage('en')}>EN</button>
-            </div>
+                <div className="gita-lang-switch" role="group" aria-label="Language">
+                  <button type="button" className={language === 'hi' ? 'active' : ''} onClick={() => setLanguage('hi')}>HI</button>
+                  <button type="button" className={language === 'en' ? 'active' : ''} onClick={() => setLanguage('en')}>EN</button>
+                </div>
 
-            <button
-              type="button"
-              className={`gita-bookmark-nav ${activeTab === 'favorites' ? 'active' : ''}`}
-              onClick={() => {
-                setSelected(null)
-                setChapter('all')
-                setActiveTab('favorites')
-                librarySectionRef.current?.scrollIntoView({ behavior: 'smooth' })
-              }}
-              title={language === 'hi' ? 'पसंदीदा श्लोक' : 'Bookmarked Shlokas'}
-              aria-label="पसंदीदा श्लोक"
-            >
-              <span>🔖</span>
-              {favorites.length > 0 && <small>{favorites.length}</small>}
-            </button>
+                <button
+                  type="button"
+                  className={`gita-bookmark-nav ${activeTab === 'favorites' ? 'active' : ''}`}
+                  onClick={() => {
+                    setSelected(null)
+                    setChapter('all')
+                    selectFilterTab('favorites')
+                    librarySectionRef.current?.scrollIntoView({ behavior: 'smooth' })
+                  }}
+                  title={language === 'hi' ? 'पसंदीदा श्लोक' : 'Bookmarked Shlokas'}
+                  aria-label="पसंदीदा श्लोक"
+                >
+                  <span>🔖</span>
+                  {favorites.length > 0 && <small>{favorites.length}</small>}
+                </button>
+              </>
+            ) : (
+              <>
+                <div className="gita-lang-switch" role="group" aria-label="Language">
+                  <button type="button" className={language === 'hi' ? 'active' : ''} onClick={() => setLanguage('hi')}>HI</button>
+                  <button type="button" className={language === 'en' ? 'active' : ''} onClick={() => setLanguage('en')}>EN</button>
+                </div>
+
+                <button
+                  type="button"
+                  className="gita-ask-ai-btn gita-ask-ai-mobile"
+                  onClick={() => navigate('/chat')}
+                >
+                  <span aria-hidden="true">✦</span>
+                  <span>{language === 'hi' ? 'कृष्ण से पूछें AI' : 'Ask Krishna AI'}</span>
+                  <span aria-hidden="true">💬</span>
+                </button>
+              </>
+            )}
           </div>
         </div>
-
-        {/* Mobile/Tablet Quick Sub-Navigation */}
-        <nav className="gita-mobile-subnav" aria-label="मोबाइल गीता नेविगेशन">
-          <button type="button" onClick={() => { setSelected(null); setQuery(''); window.scrollTo({ top: 0, behavior: 'smooth' }) }}>
-            {language === 'hi' ? 'गृह' : 'Home'}
-          </button>
-          <button type="button" onClick={() => { setSelected(null); librarySectionRef.current?.scrollIntoView({ behavior: 'smooth' }) }}>
-            {language === 'hi' ? 'अध्याय' : 'Chapters'}
-          </button>
-          <button type="button" onClick={() => { setSelected(null); setActiveTab('all'); librarySectionRef.current?.scrollIntoView({ behavior: 'smooth' }) }}>
-            {language === 'hi' ? 'श्लोक' : 'Shlokas'}
-          </button>
-          <button type="button" onClick={() => { setSelected(null); if (chapter === 'all') setChapter('1'); setActiveTab('story'); librarySectionRef.current?.scrollIntoView({ behavior: 'smooth' }) }}>
-            {language === 'hi' ? 'कथा संग्रह' : 'Stories'}
-          </button>
-        </nav>
       </header>
+
+      {/* Mobile Quick Drawer */}
+      {isMobileViewport && mobileMenuOpen && (
+        <div className="gita-mobile-drawer-backdrop" onClick={() => setMobileMenuOpen(false)}>
+          <aside className="gita-mobile-drawer" onClick={(e) => e.stopPropagation()} aria-label="त्वरित मेनू">
+            <div className="gita-mobile-drawer-head">
+              <div className="gita-brand-wrap">
+                <img src="/logo_morpankh.png" alt="श्रीमद्भगवद्गीता" className="gita-brand-logo" />
+                <span className="gita-brand-title">श्रीमद्भगवद्गीता</span>
+              </div>
+              <button type="button" onClick={() => setMobileMenuOpen(false)} aria-label="बंद करें">✕</button>
+            </div>
+            <div className="gita-mobile-drawer-links">
+              <button type="button" onClick={() => navigate('/')}>
+                <span>🏠</span>
+                <span>{language === 'hi' ? 'मुख्य पृष्ठ (Home)' : 'Landing Home'}</span>
+              </button>
+              <button type="button" onClick={() => switchMobileTab('home')}>
+                <span>📖</span>
+                <span>{language === 'hi' ? 'गीता गृह' : 'Gita Overview'}</span>
+              </button>
+              <button type="button" onClick={() => switchMobileTab('chapters')}>
+                <span>📚</span>
+                <span>{language === 'hi' ? 'सभी १८ अध्याय' : 'All 18 Chapters'}</span>
+              </button>
+              <button type="button" onClick={() => { setMobileShlokaLayout('card'); switchMobileTab('shlokas') }}>
+                <span>🕉️</span>
+                <span>{language === 'hi' ? 'श्लोक कार्ड रीडर' : 'Shloka Card Reader'}</span>
+              </button>
+              <button type="button" onClick={() => { setChapter('all'); selectFilterTab('favorites'); setMobileShlokaLayout('list'); switchMobileTab('shlokas') }}>
+                <span>🔖</span>
+                <span>{language === 'hi' ? `पसंदीदा श्लोक (${formatNum(favorites.length)})` : `Saved Shlokas (${favorites.length})`}</span>
+              </button>
+              <button type="button" onClick={() => switchMobileTab('stories')}>
+                <span>📜</span>
+                <span>{language === 'hi' ? 'कथा संग्रह' : 'Story Collection'}</span>
+              </button>
+              <button type="button" className="highlight" onClick={() => navigate('/chat')}>
+                <span>✨</span>
+                <span>{language === 'hi' ? 'कृष्ण से पूछें AI' : 'Ask Krishna AI'}</span>
+              </button>
+            </div>
+          </aside>
+        </div>
+      )}
 
       {selected ? (
         /* Full Kindle-style Shloka Reader */
@@ -508,9 +781,522 @@ function GitaLibrary() {
             )}
           </article>
         </section>
+      ) : isMobileViewport ? (
+        /* Mobile-First Card Architecture (< 1024px) */
+        <>
+          {mobileView === 'home' && (
+            <>
+              <section className="gita-hero-banner gita-mobile-hero-banner">
+                <img src="/gita-border-side.jpg" alt="" className="gita-hero-side-art gita-hero-side-left" aria-hidden="true" />
+                <img src="/gita-border-side.jpg" alt="" className="gita-hero-side-art gita-hero-side-right" aria-hidden="true" />
+
+                <div className="gita-hero-inner">
+                  <div className="gita-hero-left">
+                    <span className="gita-eyebrow-pill">
+                      श्रीमद्भगवद्गीता · {formatNum(18)} अध्याय · {formatNum(verses.length || 701)} श्लोक
+                    </span>
+                    <h1>
+                      {language === 'hi' ? 'गीता का ज्ञान, आपके साथ।' : 'Wisdom of the Gita, with you.'}
+                    </h1>
+                    <p>
+                      {language === 'hi'
+                        ? 'हर श्लोक को पढ़ें, उसका अर्थ समझें और उसके संदेश को अपने जीवन से जोड़ें।'
+                        : 'Read every shloka, understand its deeper meaning, and apply its timeless wisdom to daily life.'}
+                    </p>
+
+                    <form
+                      className="gita-search-bar"
+                      onSubmit={(event) => {
+                        event.preventDefault()
+                        if (query.trim()) {
+                          setMobileShlokaLayout('list')
+                          switchMobileTab('shlokas')
+                        } else {
+                          librarySectionRef.current?.scrollIntoView({ behavior: 'smooth' })
+                        }
+                      }}
+                    >
+                      <span className="gita-search-icon" aria-hidden="true">⌕</span>
+                      <input
+                        ref={searchInputRef}
+                        value={query}
+                        onChange={(event) => {
+                          setQuery(event.target.value)
+                          setMobileCardIndex(0)
+                        }}
+                        placeholder={language === 'hi' ? 'श्लोक, शब्द, अध्याय या भाव खोजें…' : 'Search shloka, word, chapter…'}
+                        aria-label="श्लोक खोजें"
+                      />
+                      {query && (
+                        <button
+                          type="button"
+                          className="gita-search-clear"
+                          onClick={() => setQuery('')}
+                          aria-label="खोज साफ़ करें"
+                        >
+                          ×
+                        </button>
+                      )}
+                      <button type="submit" className="gita-search-submit">
+                        {language === 'hi' ? 'खोजें' : 'Search'}
+                      </button>
+                    </form>
+
+                    <div className="gita-popular-row gita-mobile-popular-pills">
+                      <span>{language === 'hi' ? 'लोकप्रिय:' : 'Popular:'}</span>
+                      <button type="button" onClick={() => handleQuickChip({ type: 'query', value: 'कर्म' })}>कर्मयोग</button>
+                      <button type="button" onClick={() => handleQuickChip({ type: 'verse', id: 'BG2.47' })}>अ. २ श्लोक ४७</button>
+                      <button type="button" onClick={() => handleQuickChip({ type: 'query', value: 'आत्म' })}>आत्मज्ञान</button>
+                      <button type="button" onClick={() => handleQuickChip({ type: 'query', value: 'शान्ति' })}>शांति</button>
+                    </div>
+                  </div>
+
+                  {/* Chapter 2 Framed Hero Artwork */}
+                  <div className="gita-daily-wrap">
+                    <img src="/gita-mandala.jpg" alt="" className="gita-daily-mandala" aria-hidden="true" />
+                    <figure
+                      className="gita-hero-artwork-frame"
+                      onClick={() => selectChapter('2', 'shlokas')}
+                      title={language === 'hi' ? 'अध्याय २ • सांख्ययोग देखें' : 'View Chapter 2 • Sankhya Yoga'}
+                    >
+                      <img
+                        src="/chapters/ch-2.jpg"
+                        alt="श्रीकृष्ण द्वारा अर्जुन को गीता उपदेश — अध्याय २ सांख्ययोग"
+                        className="gita-hero-artwork-img"
+                      />
+                    </figure>
+                  </div>
+                </div>
+              </section>
+
+              <section className="gita-library-section gita-mobile-home-library" ref={librarySectionRef} id="gita-chapters-section">
+                <div className="gita-mobile-section-head">
+                  <div className="gita-mobile-section-title-row">
+                    <h2>{language === 'hi' ? 'पाठ चुनें — अध्याय और श्लोक' : 'Choose Lesson'}</h2>
+                    <span className="gita-total-pill">
+                      {formatNum(18)} {language === 'hi' ? 'अध्याय' : 'Ch'} · {formatNum(verses.length || 701)} {language === 'hi' ? 'श्लोक' : 'Verses'}
+                    </span>
+                  </div>
+                  <p>{language === 'hi' ? 'अध्याय चुनें और श्लोकों का अध्ययन करें' : 'Select a chapter and study its shlokas'}</p>
+                </div>
+
+                {/* Horizontal Chapter Pills */}
+                <div className="gita-mobile-chapter-strip" role="tablist" aria-label="अध्याय चुनें">
+                  {chapters.map((number) => {
+                    const isSelected = !query.trim() && chapter === number
+                    const count = chapterCounts[number] || 0
+                    return (
+                      <button
+                        type="button"
+                        key={number}
+                        className={`gita-mobile-chapter-pill ${isSelected ? 'selected' : ''}`}
+                        onClick={() => selectChapter(number)}
+                      >
+                        <strong>{formatNum(padChapter(number))}</strong> · {chapterNames[Number(number) - 1]}
+                        {isSelected && (
+                          <span className="gita-pill-count"> {formatNum(count)} {language === 'hi' ? 'श्लोक' : 'Qs'}</span>
+                        )}
+                      </button>
+                    )
+                  })}
+                </div>
+
+                {/* Compact Active Chapter Preview Card */}
+                <div className="gita-mobile-chapter-preview">
+                  <div
+                    className="gita-mobile-chapter-preview-body"
+                    onClick={() => {
+                      setMobileShlokaLayout('card')
+                      switchMobileTab('shlokas')
+                    }}
+                  >
+                    <img
+                      src={activeChapterArtwork}
+                      alt={activeChapterName}
+                      className="gita-mobile-chapter-thumb"
+                      loading="lazy"
+                    />
+                    <div className="gita-mobile-chapter-meta">
+                      <div className="gita-mobile-chapter-title-row">
+                        <h3>
+                          {query.trim()
+                            ? (language === 'hi' ? `खोज: "${query}"` : `Search: "${query}"`)
+                            : chapter === 'all'
+                              ? activeChapterName
+                              : `${language === 'hi' ? 'अध्याय' : 'Chapter'} ${formatNum(padChapter(chapter))} • ${activeChapterName}`}
+                        </h3>
+                        <span className="gita-verse-pill">
+                          {formatNum(filteredVerses.length)} {language === 'hi' ? 'श्लोक' : 'Qs'}
+                        </span>
+                      </div>
+                      <p className="gita-mobile-chapter-summary">
+                        {query.trim()
+                          ? (language === 'hi' ? 'सभी १८ अध्यायों में खोजे गए श्लोक' : 'Matching shlokas across all chapters')
+                          : activeChapterSubtitle}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Inline Underline Filter Tabs inside the Preview Card */}
+                  <div className="gita-mobile-card-tabs" role="tablist">
+                    {filterTabsList.map((tab) => (
+                      <button
+                        type="button"
+                        key={tab.id}
+                        role="tab"
+                        aria-selected={activeTab === tab.id}
+                        className={`gita-mobile-card-tab ${activeTab === tab.id ? 'active' : ''}`}
+                        onClick={() => selectFilterTab(tab.id)}
+                      >
+                        {tab.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Full-Width View All 18 Chapters Button */}
+                <button
+                  type="button"
+                  className="gita-mobile-all-chapters-btn"
+                  onClick={() => switchMobileTab('chapters')}
+                >
+                  <span>{language === 'hi' ? 'सभी १८ अध्याय देखें' : 'View All 18 Chapters'}</span>
+                  <span aria-hidden="true">›</span>
+                </button>
+
+                {/* Quick Shloka Preview + Focus Card CTA */}
+                <div className="gita-mobile-home-shlokas">
+                  <div className="gita-mobile-home-shlokas-head">
+                    <h3>{language === 'hi' ? 'श्लोक झलक' : 'Shloka Preview'}</h3>
+                    <button
+                      type="button"
+                      className="gita-mobile-focus-cta"
+                      onClick={() => {
+                        setMobileShlokaLayout('card')
+                        switchMobileTab('shlokas')
+                      }}
+                    >
+                      {language === 'hi' ? 'कार्ड रीडर में पढ़ें →' : 'Open Card Reader →'}
+                    </button>
+                  </div>
+
+                  {loadError ? (
+                    <p className="empty-state">श्लोक लोड नहीं हो पाए। कृपया पेज रीफ़्रेश करें।</p>
+                  ) : filteredVerses.length ? (
+                    <div className="gita-shloka-stack">
+                      {filteredVerses.slice(0, 3).map((verse) => renderShlokaCard(verse))}
+                      {filteredVerses.length > 3 && (
+                        <button
+                          type="button"
+                          className="gita-mobile-more-shlokas-btn"
+                          onClick={() => {
+                            setMobileShlokaLayout('card')
+                            switchMobileTab('shlokas')
+                          }}
+                        >
+                          {language === 'hi'
+                            ? `सभी ${formatNum(filteredVerses.length)} श्लोक कार्ड्स में पढ़ें →`
+                            : `Read all ${filteredVerses.length} shlokas in Cards →`}
+                        </button>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="empty-state">
+                      <p>
+                        {activeTab === 'favorites'
+                          ? (language === 'hi' ? 'अभी कोई पसंदीदा श्लोक सहेजा नहीं गया है।' : 'No bookmarked shlokas yet.')
+                          : (language === 'hi' ? 'इस खोज या फ़िल्टर से कोई श्लोक नहीं मिला।' : 'No shlokas matched this filter.')}
+                      </p>
+                      <button type="button" className="gita-reset-btn" onClick={() => { setQuery(''); selectFilterTab('all') }}>
+                        {language === 'hi' ? 'सभी श्लोक देखें' : 'Show all shlokas'}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </section>
+            </>
+          )}
+
+          {mobileView === 'chapters' && (
+            <section className="gita-library-section gita-mobile-view-section">
+              <div className="gita-mobile-view-header">
+                <div>
+                  <h2>{language === 'hi' ? 'सभी १८ अध्याय' : 'All 18 Chapters'}</h2>
+                  <p>{language === 'hi' ? 'अध्याय चुनें और कार्ड रीडर में श्लोक पढ़ें' : 'Tap any chapter to start reading shlokas'}</p>
+                </div>
+                <span className="gita-total-pill">{formatNum(verses.length || 701)} {language === 'hi' ? 'श्लोक' : 'Verses'}</span>
+              </div>
+
+              <div className="gita-mobile-chapters-grid">
+                {chapters.map((number) => {
+                  const num = Number(number)
+                  const isSelected = chapter === number
+                  const count = chapterCounts[number] || 0
+                  const storyMeta = storyChapters.find((item) => Number(item.chapter_number) === num)
+                  const summary = storyMeta?.chapter_summary || chapterSubtitlesHi[num - 1] || ''
+                  const hasArt = ILLUSTRATED_CHAPTERS.has(num)
+
+                  return (
+                    <button
+                      type="button"
+                      key={number}
+                      className={`gita-mobile-chapter-card ${isSelected ? 'selected' : ''}`}
+                      onClick={() => {
+                        setMobileShlokaLayout('card')
+                        selectChapter(number, 'shlokas')
+                      }}
+                    >
+                      {hasArt ? (
+                        <img
+                          src={`/chapters/ch-${num}.jpg`}
+                          alt={chapterNames[num - 1]}
+                          className="gita-mobile-chapter-card-img"
+                          loading="lazy"
+                        />
+                      ) : (
+                        <div className="gita-mobile-chapter-card-badge" aria-hidden="true">
+                          <span>अध्याय</span>
+                          <strong>{formatNum(padChapter(number))}</strong>
+                        </div>
+                      )}
+                      <div className="gita-mobile-chapter-card-info">
+                        <div className="gita-mobile-chapter-card-top">
+                          <span className="gita-verse-label">
+                            {language === 'hi' ? `अध्याय ${formatNum(padChapter(number))}` : `Chapter ${padChapter(number)}`}
+                          </span>
+                          <span className="gita-verse-pill">{formatNum(count)} {language === 'hi' ? 'श्लोक' : 'Qs'}</span>
+                        </div>
+                        <h3>{chapterNames[num - 1]}</h3>
+                        <p>{summary}</p>
+                      </div>
+                    </button>
+                  )
+                })}
+              </div>
+            </section>
+          )}
+
+          {mobileView === 'shlokas' && (
+            <section className="gita-library-section gita-mobile-view-section">
+              {/* Top Reader Controls Card */}
+              <div className="gita-mobile-shlokas-toolbar">
+                <div className="gita-mobile-shlokas-title">
+                  <div>
+                    <span className="gita-verse-label">
+                      {query.trim()
+                        ? (language === 'hi' ? `खोज परिणाम: "${query}"` : `Search: "${query}"`)
+                        : chapter === 'all'
+                          ? (language === 'hi' ? 'सभी १८ अध्याय' : 'All 18 Chapters')
+                          : `${language === 'hi' ? 'अध्याय' : 'Chapter'} ${formatNum(padChapter(chapter))}`}
+                    </span>
+                    <h2>{query.trim() ? (language === 'hi' ? 'खोजे गए श्लोक' : 'Matched Shlokas') : activeChapterName}</h2>
+                  </div>
+
+                  <div className="gita-mobile-layout-switch" role="group" aria-label="View mode">
+                    <button
+                      type="button"
+                      className={mobileShlokaLayout === 'card' ? 'active' : ''}
+                      onClick={() => setMobileShlokaLayout('card')}
+                    >
+                      {language === 'hi' ? 'कार्ड' : 'Card'}
+                    </button>
+                    <button
+                      type="button"
+                      className={mobileShlokaLayout === 'list' ? 'active' : ''}
+                      onClick={() => setMobileShlokaLayout('list')}
+                    >
+                      {language === 'hi' ? 'सूची' : 'List'}
+                    </button>
+                  </div>
+                </div>
+
+                {query.trim() && (
+                  <div className="gita-mobile-active-query">
+                    <span>{formatNum(filteredVerses.length)} {language === 'hi' ? 'श्लोक मिले' : 'results'}</span>
+                    <button type="button" onClick={() => setQuery('')}>
+                      {language === 'hi' ? 'खोज हटाएँ ×' : 'Clear ×'}
+                    </button>
+                  </div>
+                )}
+
+                {/* Quick Chapter Selector Strip */}
+                <div className="gita-mobile-chapter-strip" role="tablist" aria-label="अध्याय बदलें">
+                  <button
+                    type="button"
+                    className={`gita-mobile-chapter-pill ${chapter === 'all' && !query.trim() ? 'selected' : ''}`}
+                    onClick={() => selectChapter('all')}
+                  >
+                    {language === 'hi' ? 'सभी' : 'All'}
+                  </button>
+                  {chapters.map((number) => (
+                    <button
+                      type="button"
+                      key={number}
+                      className={`gita-mobile-chapter-pill ${!query.trim() && chapter === number ? 'selected' : ''}`}
+                      onClick={() => selectChapter(number)}
+                    >
+                      <strong>{formatNum(padChapter(number))}</strong> · {chapterNames[Number(number) - 1]}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Filter Pills */}
+                <div className="gita-filter-tabs" role="tablist">
+                  {filterTabsList.map((tab) => (
+                    <button
+                      type="button"
+                      key={tab.id}
+                      role="tab"
+                      aria-selected={activeTab === tab.id}
+                      className={`gita-filter-tab ${activeTab === tab.id ? 'active' : ''}`}
+                      onClick={() => selectFilterTab(tab.id)}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {loadError ? (
+                <p className="empty-state">श्लोक लोड नहीं हो पाए। कृपया पेज रीफ़्रेश करें।</p>
+              ) : filteredVerses.length === 0 ? (
+                <div className="empty-state">
+                  <p>
+                    {activeTab === 'favorites'
+                      ? (language === 'hi' ? 'अभी कोई पसंदीदा श्लोक सहेजा नहीं गया है।' : 'No bookmarked shlokas yet.')
+                      : (language === 'hi' ? 'इस खोज या फ़िल्टर से कोई श्लोक नहीं मिला।' : 'No shlokas matched this filter.')}
+                  </p>
+                  <button type="button" className="gita-reset-btn" onClick={() => { setQuery(''); selectFilterTab('all') }}>
+                    {language === 'hi' ? 'सभी श्लोक देखें' : 'Show all shlokas'}
+                  </button>
+                </div>
+              ) : mobileShlokaLayout === 'card' && activeMobileVerse ? (
+                <div
+                  className="gita-mobile-focus-stage"
+                  onTouchStart={(e) => {
+                    touchStartXRef.current = e.touches?.[0]?.clientX ?? null
+                  }}
+                  onTouchEnd={(e) => {
+                    const startX = touchStartXRef.current
+                    const endX = e.changedTouches?.[0]?.clientX ?? null
+                    touchStartXRef.current = null
+                    if (startX === null || endX === null) return
+                    const diff = endX - startX
+                    if (diff < -55 && safeCardIndex < filteredVerses.length - 1) {
+                      stopAudio()
+                      setMobileCardIndex(safeCardIndex + 1)
+                    } else if (diff > 55 && safeCardIndex > 0) {
+                      stopAudio()
+                      setMobileCardIndex(safeCardIndex - 1)
+                    }
+                  }}
+                >
+                  <div className="gita-mobile-card-progress">
+                    <div className="gita-mobile-card-progress-meta">
+                      <span>{language === 'hi' ? 'कार्ड रीडर (स्वाइप करें)' : 'Focus Card (Swipe)'}</span>
+                      <strong>{formatNum(safeCardIndex + 1)} / {formatNum(filteredVerses.length)}</strong>
+                    </div>
+                    <div className="reader-progress">
+                      <span style={{ width: `${((safeCardIndex + 1) / filteredVerses.length) * 100}%` }} />
+                    </div>
+                  </div>
+
+                  {renderShlokaCard(activeMobileVerse, { isFocusCard: true })}
+
+                  <div className="gita-mobile-card-pager">
+                    <button
+                      type="button"
+                      disabled={safeCardIndex === 0}
+                      onClick={() => {
+                        stopAudio()
+                        setMobileCardIndex((prev) => Math.max(prev - 1, 0))
+                      }}
+                    >
+                      ← {language === 'hi' ? 'पिछला' : 'Prev'}
+                    </button>
+                    <span>
+                      {formatNum(safeCardIndex + 1)} / {formatNum(filteredVerses.length)}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={safeCardIndex >= filteredVerses.length - 1}
+                      onClick={() => {
+                        stopAudio()
+                        setMobileCardIndex((prev) => Math.min(prev + 1, filteredVerses.length - 1))
+                      }}
+                    >
+                      {language === 'hi' ? 'अगला' : 'Next'} →
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="gita-shloka-stack">
+                  {filteredVerses.map((verse, idx) => (
+                    <div key={verse.ID} className="gita-mobile-list-item-wrap">
+                      {renderShlokaCard(verse)}
+                      <button
+                        type="button"
+                        className="gita-mobile-open-in-card-btn"
+                        onClick={() => {
+                          setMobileCardIndex(idx)
+                          setMobileShlokaLayout('card')
+                          window.scrollTo({ top: 0, behavior: 'smooth' })
+                        }}
+                      >
+                        {language === 'hi' ? 'कार्ड मोड में खोलें →' : 'Focus in Card →'}
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
+
+          {mobileView === 'stories' && (
+            <section className="gita-library-section gita-mobile-view-section">
+              <div className="gita-mobile-view-header">
+                <div>
+                  <h2>{language === 'hi' ? 'कथा संग्रह' : 'Gita Story Collection'}</h2>
+                  <p>
+                    {language === 'hi'
+                      ? `अध्याय ${formatNum(padChapter(chapter === 'all' ? '1' : chapter))} · ${chapterNames[Number(chapter === 'all' ? '1' : chapter) - 1]}`
+                      : `Chapter ${chapter === 'all' ? '1' : chapter}`}
+                  </p>
+                </div>
+                {activeStoryChapter && (
+                  <span className="gita-total-pill">
+                    {formatNum(activeStoryChapter.scenes?.length || 0)} {language === 'hi' ? 'प्रसंग' : 'Scenes'}
+                  </span>
+                )}
+              </div>
+
+              <div className="gita-mobile-chapter-strip" role="tablist" aria-label="कथा अध्याय चुनें">
+                {chapters.map((number) => (
+                  <button
+                    type="button"
+                    key={number}
+                    className={`gita-mobile-chapter-pill ${chapter === number ? 'selected' : ''}`}
+                    onClick={() => selectChapter(number)}
+                  >
+                    <strong>{formatNum(padChapter(number))}</strong> · {chapterNames[Number(number) - 1]}
+                  </button>
+                ))}
+              </div>
+
+              {activeStoryChapter ? (
+                renderStoryList()
+              ) : (
+                <div className="empty-state">
+                  <p>{language === 'hi' ? 'कथा प्रसंग लोड हो रहे हैं...' : 'Loading story scenes...'}</p>
+                </div>
+              )}
+            </section>
+          )}
+        </>
       ) : (
         <>
-          {/* Hero Banner with Search + Today's Shloka */}
+          {/* Desktop View (>= 1024px) — Unchanged 2-Column Layout */}
+          {/* Hero Banner with Search + Chapter 2 Framed Artwork */}
           <section className="gita-hero-banner">
             <img src="/gita-border-side.jpg" alt="" className="gita-hero-side-art gita-hero-side-left" aria-hidden="true" />
             <img src="/gita-border-side.jpg" alt="" className="gita-hero-side-art gita-hero-side-right" aria-hidden="true" />
@@ -632,10 +1418,7 @@ function GitaLibrary() {
                         type="button"
                         key={number}
                         className={`gita-chapter-item ${isSelected ? 'selected' : ''} ${isExtraDesktop ? 'gita-chapter-extra' : ''}`}
-                        onClick={() => {
-                          setQuery('')
-                          setChapter(number)
-                        }}
+                        onClick={() => selectChapter(number)}
                       >
                         <span className="gita-chapter-item-title">
                           <strong>{formatNum(padChapter(number))}</strong> · {chapterNames[Number(number) - 1]}
@@ -697,26 +1480,14 @@ function GitaLibrary() {
 
                 {/* Filter Tabs */}
                 <div className="gita-filter-tabs" role="tablist">
-                  {[
-                    { id: 'all', label: language === 'hi' ? `सभी श्लोक (${formatNum(chapterBaseVerses.length)})` : `All (${chapterBaseVerses.length})` },
-                    { id: 'range1', label: language === 'hi' ? 'श्लोक १ - १०' : 'Verses 1 - 10' },
-                    { id: 'range2', label: language === 'hi' ? 'श्लोक ११ - २०' : 'Verses 11 - 20' },
-                    ...(chapterBaseVerses.some((v) => Number(v.Verse) > 20)
-                      ? [{ id: 'range3', label: language === 'hi' ? 'श्लोक २१+' : 'Verses 21+' }]
-                      : []),
-                    { id: 'key', label: language === 'hi' ? 'महत्वपूर्ण श्लोक' : 'Key Shlokas' },
-                    { id: 'favorites', label: language === 'hi' ? `पसंदीदा (${formatNum(favorites.length)})` : `Saved (${favorites.length})` },
-                    ...(activeStoryChapter
-                      ? [{ id: 'story', label: language === 'hi' ? `कथा प्रसंग (${formatNum(activeStoryChapter.scenes?.length || 0)})` : `Stories (${activeStoryChapter.scenes?.length || 0})` }]
-                      : []),
-                  ].map((tab) => (
+                  {filterTabsList.map((tab) => (
                     <button
                       type="button"
                       key={tab.id}
                       role="tab"
                       aria-selected={activeTab === tab.id}
                       className={`gita-filter-tab ${activeTab === tab.id ? 'active' : ''}`}
-                      onClick={() => setActiveTab(tab.id)}
+                      onClick={() => selectFilterTab(tab.id)}
                     >
                       {tab.label}
                     </button>
@@ -727,135 +1498,10 @@ function GitaLibrary() {
                 {loadError ? (
                   <p className="empty-state">श्लोक लोड नहीं हो पाए। कृपया पेज रीफ़्रेश करें।</p>
                 ) : activeTab === 'story' && activeStoryChapter ? (
-                  <div className="gita-story-list">
-                    {activeStoryChapter.scenes?.map((scene) => (
-                      <article className="gita-story-card" key={scene.scene_id}>
-                        <div className="gita-story-head">
-                          <span className="gita-verse-pill">प्रसंग {formatNum(scene.scene_number)} · श्लोक {scene.shloka_range}</span>
-                          {scene.speakers?.length > 0 && (
-                            <span className="gita-speaker-pill">{scene.speakers.join(', ')}</span>
-                          )}
-                        </div>
-                        <h4>{scene.title}</h4>
-                        <p className="gita-story-body">{scene.story}</p>
-                        {scene.key_takeaway && (
-                          <div className="gita-story-takeaway">
-                            <strong>सार:</strong> {scene.key_takeaway}
-                          </div>
-                        )}
-                        {scene.shlokas?.length > 0 && (
-                          <div className="gita-story-shloka-chips">
-                            {scene.shlokas.map((s) => (
-                              <button
-                                type="button"
-                                key={s.ID}
-                                onClick={() => openVerse(s)}
-                                className="gita-mini-shloka-chip"
-                              >
-                                श्लोक {formatNum(s.Chapter)}.{formatNum(s.Verse)} पढ़े →
-                              </button>
-                            ))}
-                          </div>
-                        )}
-                      </article>
-                    ))}
-                  </div>
+                  renderStoryList()
                 ) : filteredVerses.length ? (
                   <div className="gita-shloka-stack">
-                    {filteredVerses.map((verse) => {
-                      const speaker = extractSpeaker(verse.Shloka)
-                      const isFav = favorites.includes(verse.ID)
-                      const isWordOpen = expandedWordNoteId === verse.ID
-                      const meaningText = language === 'hi'
-                        ? cleanMeaningText(verse.HinMeaning)
-                        : verse.EngMeaning
-
-                      return (
-                        <article className="gita-shloka-card" key={verse.ID}>
-                          <div className="gita-shloka-card-top">
-                            <div className="gita-shloka-card-badges">
-                              <span className="gita-verse-label">
-                                {language === 'hi'
-                                  ? `अध्याय ${formatNum(verse.Chapter)} · श्लोक ${formatNum(verse.Verse)}`
-                                  : `Chapter ${verse.Chapter} · Verse ${verse.Verse}`}
-                              </span>
-                              {speaker && <span className="gita-speaker-pill">{speaker}</span>}
-                            </div>
-
-                            <div className="gita-card-icon-actions">
-                              <button
-                                type="button"
-                                onClick={(e) => toggleVerseAudio(verse, e)}
-                                disabled={loadingVerseId === verse.ID}
-                                className={speakingVerseId === verse.ID ? 'active' : ''}
-                                title={speakingVerseId === verse.ID ? 'सुनना रोकें' : 'श्लोक सुनें'}
-                                aria-label="श्लोक सुनें"
-                              >
-                                {loadingVerseId === verse.ID ? '…' : speakingVerseId === verse.ID ? '⏹' : '🔊'}
-                              </button>
-                              <button
-                                type="button"
-                                onClick={(e) => toggleFavorite(verse.ID, e)}
-                                className={isFav ? 'active' : ''}
-                                title={isFav ? 'पसंदीदा से हटाएँ' : 'पसंदीदा में सहेजें'}
-                                aria-label="पसंदीदा"
-                              >
-                                {isFav ? '★' : '☆'}
-                              </button>
-                              <button
-                                type="button"
-                                onClick={(e) => handleShareVerse(verse, e)}
-                                title="श्लोक साझा करें / कॉपी करें"
-                                aria-label="साझा करें"
-                              >
-                                {shareStatus === verse.ID ? '✓' : '↗'}
-                              </button>
-                            </div>
-                          </div>
-
-                          <div className="gita-shloka-sanskrit" onClick={() => openVerse(verse)}>
-                            {verse.Shloka}
-                          </div>
-
-                          <div className="gita-shloka-meaning-box">
-                            {meaningText}
-                          </div>
-
-                          <div className="gita-shloka-card-links">
-                            <button type="button" onClick={() => openVerse(verse)}>
-                              {language === 'hi' ? 'व्याख्या व भावार्थ' : 'Full Meaning'}
-                            </button>
-                            {verse.WordMeaning && (
-                              <>
-                                <span>•</span>
-                                <button
-                                  type="button"
-                                  onClick={() => setExpandedWordNoteId(isWordOpen ? null : verse.ID)}
-                                >
-                                  {language === 'hi' ? 'शब्दार्थ व टिप्पणी' : 'Word Meaning'}
-                                </button>
-                              </>
-                            )}
-                            <span>•</span>
-                            <button type="button" onClick={(e) => toggleVerseAudio(verse, e)}>
-                              {speakingVerseId === verse.ID
-                                ? (language === 'hi' ? 'ऑडियो रोकें' : 'Stop Audio')
-                                : (language === 'hi' ? 'ऑडियो सुनें' : 'Listen')}
-                            </button>
-                            <span>•</span>
-                            <button type="button" onClick={(e) => askKrishnaAboutVerse(verse, e)}>
-                              {language === 'hi' ? 'कृष्ण से पूछें' : 'Ask Krishna'}
-                            </button>
-                          </div>
-
-                          {isWordOpen && verse.WordMeaning && (
-                            <div className="gita-inline-word-meaning">
-                              {verse.WordMeaning}
-                            </div>
-                          )}
-                        </article>
-                      )
-                    })}
+                    {filteredVerses.map((verse) => renderShlokaCard(verse))}
                   </div>
                 ) : (
                   <div className="empty-state">
@@ -867,7 +1513,7 @@ function GitaLibrary() {
                     <button
                       type="button"
                       className="gita-reset-btn"
-                      onClick={() => { setQuery(''); setActiveTab('all') }}
+                      onClick={() => { setQuery(''); selectFilterTab('all') }}
                     >
                       {language === 'hi' ? 'सभी श्लोक देखें' : 'Show all shlokas'}
                     </button>
@@ -879,6 +1525,67 @@ function GitaLibrary() {
 
           <footer className="gita-footer">॥ यदा यदा हि धर्मस्य ग्लानिर्भवति भारत ॥</footer>
         </>
+      )}
+
+      {/* Fixed Mobile Bottom Navigation Bar */}
+      {isMobileViewport && (
+        <nav className="gita-mobile-bottom-nav" aria-label="मोबाइल मुख्य नेविगेशन">
+          <button
+            type="button"
+            className={!selected && mobileView === 'home' ? 'active' : ''}
+            onClick={() => switchMobileTab('home')}
+          >
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M12 3.2 3.2 10.6a1 1 0 0 0 .64 1.77H6v7.43c0 .66.54 1.2 1.2 1.2h3.4v-5.2h2.8V21h3.4c.66 0 1.2-.54 1.2-1.2v-7.43h2.16a1 1 0 0 0 .64-1.77L12 3.2Z" />
+            </svg>
+            <span>{language === 'hi' ? 'गृह' : 'Home'}</span>
+          </button>
+
+          <button
+            type="button"
+            className={!selected && mobileView === 'chapters' ? 'active' : ''}
+            onClick={() => switchMobileTab('chapters')}
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M2 5.5A2.5 2.5 0 0 1 4.5 3H12v17H4.5A2.5 2.5 0 0 0 2 22V5.5Z" />
+              <path d="M22 5.5A2.5 2.5 0 0 0 19.5 3H12v17h7.5a2.5 2.5 0 0 1 2.5 2V5.5Z" />
+            </svg>
+            <span>{language === 'hi' ? 'अध्याय' : 'Chapters'}</span>
+          </button>
+
+          <button
+            type="button"
+            className={selected || mobileView === 'shlokas' ? 'active' : ''}
+            onClick={() => switchMobileTab('shlokas')}
+          >
+            <span className="gita-bottom-om" aria-hidden="true">ॐ</span>
+            <span>{language === 'hi' ? 'श्लोक' : 'Shlokas'}</span>
+          </button>
+
+          <button
+            type="button"
+            className={!selected && mobileView === 'stories' ? 'active' : ''}
+            onClick={() => switchMobileTab('stories')}
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z" />
+              <path d="M14 3v5h5" />
+              <path d="M9 13h6M9 17h4" />
+            </svg>
+            <span>{language === 'hi' ? 'कथा संग्रह' : 'Stories'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => navigate('/chat')}
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M12 3l1.7 4.3L18 9l-4.3 1.7L12 15l-1.7-4.3L6 9l4.3-1.7L12 3Z" />
+              <path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15Z" />
+            </svg>
+            <span>{language === 'hi' ? 'कृष्ण AI' : 'Krishna AI'}</span>
+          </button>
+        </nav>
       )}
     </main>
   )

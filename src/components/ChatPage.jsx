@@ -27,6 +27,7 @@ const ChatPage = () => {
   const [ambientPlaying, setAmbientPlaying] = useState(false);
   const [shlokaMode, setShlokaMode] = useState(true);
   const [showSearch, setShowSearch] = useState(false);
+  const [showMobileTools, setShowMobileTools] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [showSavedOnly, setShowSavedOnly] = useState(false);
   const [speakingMsgId, setSpeakingMsgId] = useState(null);
@@ -274,19 +275,24 @@ const ChatPage = () => {
     });
   }, [messages, searchQuery, showSavedOnly, savedIds]);
 
+  const hasUserSpoken = useMemo(
+    () => messages.some((msg) => msg.sender === 'user'),
+    [messages]
+  );
+
   return (
     <div className="relative flex flex-col h-[100dvh] w-full overflow-hidden bg-gradient-to-b from-[#fbf5e8] via-[#fcf7ed] to-[#f4e5c8] text-[#2d2016] font-poppins">
       <audio ref={ambientRef} src="/audio.mp3" loop preload="none" />
 
       {/* Top Navigation Bar */}
       <header className="relative z-30 shrink-0 border-b border-[#d9b983]/50 bg-[#fcf7ec]/90 backdrop-blur-md">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-2.5 sm:px-6">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-2.5 py-2 sm:px-6 sm:py-2.5">
           {/* Left: Back + Avatar + Title */}
-          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
             <button
               type="button"
               onClick={() => navigate('/')}
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#d6b680]/60 bg-[#fffdf7] text-[#6d4923] shadow-sm transition hover:bg-[#f5ead4]"
+              className="flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-full border border-[#d6b680]/60 bg-[#fffdf7] text-[#6d4923] shadow-sm transition hover:bg-[#f5ead4]"
               aria-label="Back to Home"
               title="Back to Home"
             >
@@ -299,17 +305,18 @@ const ChatPage = () => {
               <img
                 src="/krishna.png"
                 alt="Krishna"
-                className="h-10 w-10 rounded-full border-2 border-[#d3a762] bg-[#f8e6c2] object-cover shadow-sm"
+                className="h-9 w-9 sm:h-10 sm:w-10 rounded-full border-2 border-[#d3a762] bg-[#f8e6c2] object-cover shadow-sm"
               />
               <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-[#fcf7ec] bg-emerald-500" />
             </div>
 
             <div className="min-w-0 leading-tight">
-              <h1 className="truncate text-base sm:text-lg font-bold tracking-wide text-[#3d2511]" style={{ fontFamily: 'Georgia, serif' }}>
+              <h1 className="truncate text-[15px] sm:text-lg font-bold tracking-wide text-[#3d2511]" style={{ fontFamily: 'Georgia, serif' }}>
                 KRISHNA
               </h1>
               <p className="truncate text-[11px] sm:text-xs text-[#7c5c3e]">
-                सारथी — Your Divine Guide
+                <span className="sm:hidden">सारथी • Guide</span>
+                <span className="hidden sm:inline">सारथी — Your Divine Guide</span>
               </p>
             </div>
           </div>
@@ -320,11 +327,21 @@ const ChatPage = () => {
           </div>
 
           {/* Right Controls */}
-          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+          <div className="flex items-center gap-1 sm:gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => navigate('/gita')}
+              className="flex sm:hidden h-8 w-8 items-center justify-center rounded-full border border-[#d9b983]/60 bg-[#fffdf7] text-sm text-[#6d4923] transition hover:bg-[#f5ead4]"
+              aria-label="Open Bhagavad Gita"
+              title="Open Bhagavad Gita"
+            >
+              📖
+            </button>
+
             <button
               type="button"
               onClick={toggleAmbient}
-              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-[11px] sm:text-xs font-medium transition ${
+              className={`hidden md:inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-xs font-medium transition ${
                 ambientPlaying
                   ? 'border-[#b97728] bg-[#f6e3be] text-[#5e340e]'
                   : 'border-[#d9b983]/60 bg-[#fffdf7] text-[#6d4923] hover:bg-[#f5ead4]'
@@ -332,7 +349,7 @@ const ChatPage = () => {
               title="Toggle ambient flute music"
             >
               <span aria-hidden="true">{ambientPlaying ? '🔊' : '🔈'}</span>
-              <span className="hidden sm:inline">Ambient Chant</span>
+              <span>Ambient Chant</span>
             </button>
 
             <button
@@ -358,7 +375,7 @@ const ChatPage = () => {
             <button
               type="button"
               onClick={() => setShowSearch((prev) => !prev)}
-              className={`flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-full border transition ${
+              className={`flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-full border text-xs sm:text-sm transition ${
                 showSearch
                   ? 'border-[#c97a2b] bg-[#f6e3be] text-[#5e340e]'
                   : 'border-[#d9b983]/60 bg-[#fffdf7] text-[#6d4923] hover:bg-[#f5ead4]'
@@ -372,7 +389,7 @@ const ChatPage = () => {
             <button
               type="button"
               onClick={() => setShowSavedOnly((prev) => !prev)}
-              className={`relative flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-full border transition ${
+              className={`relative flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-full border text-xs sm:text-sm transition ${
                 showSavedOnly
                   ? 'border-[#c97a2b] bg-[#f6e3be] text-[#5e340e]'
                   : 'border-[#d9b983]/60 bg-[#fffdf7] text-[#6d4923] hover:bg-[#f5ead4]'
@@ -387,8 +404,54 @@ const ChatPage = () => {
                 </span>
               )}
             </button>
+
+            <button
+              type="button"
+              onClick={() => setShowMobileTools((prev) => !prev)}
+              className={`flex md:hidden h-8 w-8 items-center justify-center rounded-full border text-sm font-bold transition ${
+                showMobileTools
+                  ? 'border-[#c97a2b] bg-[#f6e3be] text-[#5e340e]'
+                  : 'border-[#d9b983]/60 bg-[#fffdf7] text-[#6d4923]'
+              }`}
+              aria-label="More options"
+              aria-expanded={showMobileTools}
+              title="More options"
+            >
+              ⋯
+            </button>
           </div>
         </div>
+
+        {/* Mobile Secondary Controls Strip */}
+        {showMobileTools && (
+          <div className="md:hidden border-t border-[#d9b983]/40 bg-[#fffdf8]/95 px-3 py-2 flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => setShlokaMode((prev) => !prev)}
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition ${
+                shlokaMode
+                  ? 'border-[#c97a2b] bg-[#f6e3be] text-[#5e340e]'
+                  : 'border-[#d9b983]/60 bg-[#fffdf7] text-[#6d4923]'
+              }`}
+            >
+              <span aria-hidden="true">✨</span>
+              <span>Shloka Mode: {shlokaMode ? 'On' : 'Off'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={toggleAmbient}
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition ${
+                ambientPlaying
+                  ? 'border-[#b97728] bg-[#f6e3be] text-[#5e340e]'
+                  : 'border-[#d9b983]/60 bg-[#fffdf7] text-[#6d4923]'
+              }`}
+            >
+              <span aria-hidden="true">{ambientPlaying ? '🔊' : '🔈'}</span>
+              <span>{ambientPlaying ? 'Flute On' : 'Ambient Flute'}</span>
+            </button>
+          </div>
+        )}
 
         {/* Inline Message Search */}
         {showSearch && (
@@ -420,17 +483,23 @@ const ChatPage = () => {
         <img
           src="/banana.png"
           alt=""
-          className="absolute bottom-0 left-0 h-[85%] w-auto max-w-[35vw] object-contain opacity-[0.14]"
+          className={`absolute bottom-0 left-0 h-[85%] w-auto max-w-[35vw] object-contain transition-opacity duration-300 ${
+            hasUserSpoken ? 'opacity-[0.06] sm:opacity-[0.14]' : 'opacity-[0.10] sm:opacity-[0.14]'
+          }`}
         />
         <img
           src="/bananaR.png"
           alt=""
-          className="absolute bottom-0 right-0 h-[85%] w-auto max-w-[35vw] object-contain opacity-[0.14]"
+          className={`absolute bottom-0 right-0 h-[85%] w-auto max-w-[35vw] object-contain transition-opacity duration-300 ${
+            hasUserSpoken ? 'opacity-[0.06] sm:opacity-[0.14]' : 'opacity-[0.10] sm:opacity-[0.14]'
+          }`}
         />
         <img
           src="/gita-mandala.jpg"
           alt=""
-          className="absolute left-1/2 top-1/2 w-[340px] sm:w-[480px] -translate-x-1/2 -translate-y-1/2 opacity-40 mix-blend-multiply"
+          className={`absolute left-1/2 top-1/2 w-[340px] sm:w-[480px] -translate-x-1/2 -translate-y-1/2 mix-blend-multiply transition-opacity duration-300 ${
+            hasUserSpoken ? 'opacity-15 sm:opacity-40' : 'opacity-25 sm:opacity-40'
+          }`}
           style={{
             WebkitMaskImage: 'radial-gradient(circle, black 45%, transparent 74%)',
             maskImage: 'radial-gradient(circle, black 45%, transparent 74%)',
@@ -439,13 +508,15 @@ const ChatPage = () => {
         <img
           src="/peapock.png"
           alt=""
-          className="absolute bottom-4 left-1/2 h-[54vh] sm:h-[68vh] w-auto -translate-x-1/2 object-contain opacity-90 drop-shadow-sm"
+          className={`absolute bottom-4 left-1/2 h-[54vh] sm:h-[68vh] w-auto -translate-x-1/2 object-contain drop-shadow-sm transition-opacity duration-300 ${
+            hasUserSpoken ? 'opacity-[0.14] sm:opacity-90' : 'opacity-45 sm:opacity-90'
+          }`}
         />
       </div>
 
       {/* Main Conversation Stream */}
-      <main className="relative z-10 flex-1 overflow-y-auto px-3 py-5 sm:px-6 md:px-10">
-        <div className="mx-auto flex max-w-6xl flex-col space-y-4 pb-4">
+      <main className="relative z-10 flex-1 overflow-y-auto px-3 py-4 sm:px-6 sm:py-5 md:px-10">
+        <div className="mx-auto flex max-w-6xl flex-col space-y-3.5 sm:space-y-4 pb-4">
           {displayedMessages.length === 0 ? (
             <div className="mx-auto mt-10 rounded-2xl border border-[#d9b882] bg-[#fdf8ec]/95 px-6 py-4 text-center text-sm text-[#684522] shadow-sm">
               {showSavedOnly ? 'अभी कोई संदेश सहेजा नहीं गया है।' : 'इस खोज से कोई संदेश नहीं मिला।'}
@@ -463,11 +534,11 @@ const ChatPage = () => {
                   className={`flex w-full ${isUser ? 'justify-end' : 'justify-start'}`}
                 >
                   {isUser ? (
-                    <div className="max-w-[88%] sm:max-w-md rounded-2xl rounded-br-sm border border-[#1d5a5d] bg-[#0d3b3e]/95 px-4 py-3 text-[#f6f1e4] shadow-md backdrop-blur-xs">
+                    <div className="max-w-[86%] sm:max-w-md rounded-2xl rounded-br-sm border border-[#1d5a5d] bg-[#0d3b3e]/95 px-3.5 py-2.5 sm:px-4 sm:py-3 text-[#f6f1e4] shadow-md backdrop-blur-xs">
                       <p className="mb-1 text-right text-[11px] font-semibold text-[#e5be75]">
                         पार्थ (You)
                       </p>
-                      <div className="text-sm leading-relaxed">
+                      <div className="text-[13.5px] sm:text-sm leading-relaxed">
                         <ReactMarkdown remarkPlugins={[remarkGfm]}>{message.text}</ReactMarkdown>
                       </div>
                       {message.time && (
@@ -477,11 +548,11 @@ const ChatPage = () => {
                       )}
                     </div>
                   ) : (
-                    <div className="chat-bubble max-w-[90%] sm:max-w-lg rounded-2xl rounded-bl-sm border border-[#d6b37a] bg-[#fdf8ec]/95 px-4 py-3 text-[#2d2016] shadow-md backdrop-blur-xs">
+                    <div className="chat-bubble max-w-[94%] sm:max-w-lg rounded-2xl rounded-bl-sm border border-[#d6b37a] border-l-4 border-l-[#c97a2b] sm:border-l bg-[#fdf8ec]/96 px-3.5 py-3 sm:px-4 text-[#2d2016] shadow-md backdrop-blur-xs">
                       <p className="mb-1 text-[11px] font-bold text-[#8b5a25]">
                         Krishna • सारथी
                       </p>
-                      <div className="text-sm leading-relaxed space-y-1.5">
+                      <div className="text-[13.5px] sm:text-sm leading-relaxed space-y-1.5">
                         <ReactMarkdown remarkPlugins={[remarkGfm]}>{message.text}</ReactMarkdown>
                       </div>
                       <div className="mt-2.5 flex items-center justify-between gap-3 border-t border-[#e7d4b3]/70 pt-2 text-[11px] text-[#7c5e3f]">
@@ -490,7 +561,7 @@ const ChatPage = () => {
                             type="button"
                             onClick={() => speak(message.text, message.id)}
                             disabled={isLoadingAudio}
-                            className="inline-flex items-center gap-1 font-medium hover:text-[#b45f18] disabled:opacity-60"
+                            className="inline-flex items-center gap-1 rounded-full bg-[#f5ead4]/80 px-2.5 py-1 sm:bg-transparent sm:p-0 font-medium hover:text-[#b45f18] disabled:opacity-60"
                           >
                             <span>{isLoadingAudio ? '⏳' : isSpeakingThis ? '⏹' : '🔊'}</span>
                             <span>{isLoadingAudio ? 'Loading…' : isSpeakingThis ? 'Stop' : 'Play audio'}</span>
@@ -523,15 +594,44 @@ const ChatPage = () => {
               );
             })
           )}
+
+          {/* Mobile Welcome Prompt Cards (before first user question) */}
+          {!hasUserSpoken && !searchQuery.trim() && !showSavedOnly && (
+            <section className="sm:hidden pt-3" aria-label="त्वरित प्रश्न कार्ड्स">
+              <div className="rounded-2xl border border-[#d6b37a]/75 bg-[#fdf8ec]/92 p-3 shadow-sm backdrop-blur-xs">
+                <p className="mb-2.5 text-[11.5px] font-bold tracking-wide text-[#7c4d1e]">
+                  ✦ श्रीकृष्ण से पूछने के लिए विषय चुनें
+                </p>
+                <div className="grid grid-cols-2 gap-2">
+                  {QUICK_PROMPTS.map((item) => (
+                    <button
+                      key={item.label}
+                      type="button"
+                      onClick={() => submitQuestion(item.prompt)}
+                      disabled={isTyping}
+                      className="flex flex-col items-start gap-1 rounded-xl border border-[#d8b987]/75 bg-[#fffdf8] p-2.5 text-left shadow-xs transition active:scale-[0.98] disabled:opacity-50"
+                    >
+                      <span className="text-base" aria-hidden="true">{item.icon}</span>
+                      <span className="text-xs font-semibold leading-snug text-[#3d2511]">
+                        {item.label}
+                      </span>
+                      <span className="text-[10px] font-medium text-[#9d4d16]">पूछें →</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </section>
+          )}
+
           <div ref={messagesEndRef} />
         </div>
       </main>
 
       {/* Bottom Quick Prompts + Typing Indicator + Input Bar */}
-      <footer className="relative z-20 shrink-0 px-3 pb-3 pt-1 sm:px-6 sm:pb-4">
+      <footer className="relative z-20 shrink-0 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-1 sm:px-6 sm:pb-4">
         <div className="mx-auto max-w-4xl space-y-2.5">
           {/* Quick Suggestion Pills */}
-          <div className="flex items-center justify-start sm:justify-center gap-2 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div className={`${hasUserSpoken ? 'flex' : 'hidden sm:flex'} items-center justify-start sm:justify-center gap-2 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden`}>
             {QUICK_PROMPTS.map((item) => (
               <button
                 key={item.label}
