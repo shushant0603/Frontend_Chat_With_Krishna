@@ -20,6 +20,7 @@ export default defineConfig(({ command }) => {
           'apple-touch-icon.png',
           'icon-192.png',
           'icon-512.png',
+          'icon-maskable-512.png',
           'logo.png',
           'logo2.png',
           'krishna.png',
@@ -27,6 +28,9 @@ export default defineConfig(({ command }) => {
           'banana.png',
           'bananaR.png',
           'audio.mp3',
+          'gita-border-side.jpg',
+          'gita-mandala.jpg',
+          'logo_morpankh.png',
         ],
         manifest: {
           name: 'Krishna Gita Guide',
@@ -38,13 +42,14 @@ export default defineConfig(({ command }) => {
           display: 'fullscreen',
           start_url: '/',
           icons: [
-            { src: '/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any maskable' },
-            { src: '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' },
+            { src: '/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+            { src: '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+            { src: '/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
           ],
         },
         workbox: {
           clientsClaim: !isDevelopmentServer,
-          globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2,json,mp3}'],
+          globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2,json,mp3,jpg}'],
           runtimeCaching: [
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,

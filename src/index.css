@@ -1,4 +1,7 @@
 @import url('https://fonts.googleapis.com/css2?family=Arizonia&display=swap');
 @import "tailwindcss";
 
-/* Other CSS rules can follow here */
+body {
+  font-family: 'Poppins', 'Noto Serif Devanagari', system-ui, -apple-system, sans-serif;
+  color: #2c2017;
+}

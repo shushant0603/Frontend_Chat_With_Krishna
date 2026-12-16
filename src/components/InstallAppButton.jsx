@@ -15,12 +15,12 @@ function installInstructions() {
   const isSafari = /Safari/.test(userAgent) && !/Chrome|Chromium|CriOS|Edg/.test(userAgent)
 
   if (isMac && isSafari) {
-    return 'In Safari, select Share → Add to Dock to install Krishna.'
+    return 'In Safari, select Share → Add to Dock to add Krishna to your desktop.'
   }
   if (/iPhone|iPad|iPod/.test(userAgent) && isSafari) {
-    return 'In Safari, tap Share → Add to Home Screen to install Krishna.'
+    return 'In Safari, tap Share → Add to Home Screen to add Krishna.'
   }
-  return 'Open your browser menu and choose Install app or Add to Home Screen.'
+  return 'Open your browser menu and choose Save and share → Create shortcut / Install page as app.'
 }
 
 export default function InstallAppButton() {
@@ -64,9 +64,9 @@ export default function InstallAppButton() {
       if (outcome === 'accepted') {
         setInstalled(true)
       }
-      setStatus(outcome === 'accepted' ? 'Installation started.' : 'Install was dismissed.')
+      setStatus(outcome === 'accepted' ? 'Shortcut added.' : 'Shortcut prompt dismissed.')
     } catch (error) {
-      setStatus('The install prompt could not be opened. Use your browser menu to install.')
+      setStatus('Could not open the shortcut prompt. Use your browser menu to add to desktop.')
       setShowInstructions(true)
       console.error('Unable to show the app install prompt:', error)
     }
@@ -79,23 +79,28 @@ export default function InstallAppButton() {
         onClick={handleClick}
         aria-expanded={showInstructions}
         aria-haspopup="dialog"
-        className="flex items-center gap-2 rounded-full bg-amber-900 px-3 py-2 text-sm font-semibold text-white shadow-lg transition hover:-translate-y-0.5 hover:bg-amber-800 sm:px-4 sm:py-3"
+        aria-label="Add to Desktop"
+        title="Add to Desktop"
+        className="flex items-center gap-1.5 sm:gap-2 rounded-full border border-[#d5b278] bg-[#fffdf7]/95 px-2.5 py-2 text-xs sm:text-sm font-semibold text-[#6d4923] shadow-md transition hover:-translate-y-0.5 hover:bg-[#f6ead3] sm:px-4 sm:py-3 whitespace-nowrap"
       >
-        <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" className="h-4 w-4">
-          <path d="M10 2.5v9m0 0 3.5-3.5M10 11.5 6.5 8M3.5 13v3.5h13V13" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="h-4 w-4 shrink-0">
+          <path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h13A1.5 1.5 0 0 1 20 5.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 14.5v-9Z" stroke="currentColor" strokeWidth="1.8" />
+          <path d="M9 20h6M12 16v4M12 7.5v4.5m0 0 2-2m-2 2-2-2" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
-        <span>Install</span>
+        <span className="hidden sm:inline">Add to Desktop</span>
+        <span className="sm:hidden">Desktop</span>
       </button>
       {showInstructions && (
         <div
           role="dialog"
-          aria-label="How to install Krishna"
-          className="absolute right-0 top-full z-50 mt-2 w-72 rounded-2xl border border-amber-100 bg-white p-4 text-left text-sm text-gray-700 shadow-xl"
+          aria-label="Add Krishna to Desktop"
+          className="absolute right-0 top-full z-50 mt-2 w-72 rounded-2xl border border-[#d5b278] bg-[#fffdf8] p-4 text-left text-sm text-[#4a321b] shadow-xl"
         >
+          <p className="font-semibold text-[#3d2511] mb-1">Add to Desktop</p>
           <p>{installInstructions()}</p>
           <button
             type="button"
-            className="mt-3 font-semibold text-amber-900 underline underline-offset-2"
+            className="mt-3 font-semibold text-[#9d4d16] underline underline-offset-2"
             onClick={() => setShowInstructions(false)}
           >
             Got it
