@@ -23,13 +23,13 @@ const Navbar = () => {
     }
 
     return (
-      <div className="fixed top-[-30px] left-1/2 transform -translate-x-1/2 w-[90%] z-[9999] flex justify-between items-center bg-transparent px-2 sm:px-6 py-4 sm:py-2">
+      <div className="fixed top-2 sm:top-[-30px] left-1/2 transform -translate-x-1/2 w-[94%] sm:w-[90%] z-[9999] flex justify-between items-center bg-transparent px-1 sm:px-6 py-2">
     <img
   src="/logo2.png"
   alt="Chat with Krishna"
-  className="navbar-logo w-22 h-22 min-w-30 min-h-30 sm:w-56 sm:h-56"
+  className="navbar-logo w-24 h-24 sm:w-56 sm:h-56 object-contain shrink-0"
 />
-<div className="navbar-button flex items-center gap-2 sm:gap-3">
+<div className="navbar-button flex items-center gap-1.5 sm:gap-3 shrink-0">
   <InstallAppButton />
   <button className="flex items-center gap-2 rounded-full border border-[#d5b278] bg-[#fffdf7]/95 text-[#4a2d18] font-semibold px-3 sm:px-5 py-2 sm:py-3 shadow-md hover:-translate-y-0.5 hover:bg-[#f6ead3] transition text-sm sm:text-base whitespace-nowrap" onClick={() => navigate('/gita')}>
     <span>गीता पाठ</span><span aria-hidden="true">📖</span>
