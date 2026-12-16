@@ -1,12 +1,20 @@
-# React + Vite
+# Krishna Gita Guide
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Vite + React frontend for exploring the Bhagavad Gita and chatting with Krishna.
 
-Currently, two official plugins are available:
+## Run locally
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+```bash
+npm install
+npm run dev
+```
 
-## Expanding the ESLint configuration
+Set `VITE_API_BASE_URL` in a local `.env` file to the FastAPI backend URL. If it is not set, the frontend uses `http://127.0.0.1:8000`.
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+## Install as an app
+
+Build and serve the app over HTTPS (or use `localhost` during development). On supported Chromium browsers, select **Install** in the navigation bar and accept the native prompt; the installed app opens fullscreen. In Safari on macOS, use **Share → Add to Dock**.
+
+The service worker precaches the app shell and static Gita content. Reading cached content can work offline, but chat requests require the FastAPI backend and an internet connection.
+
+Run `npm run build` to generate the production files in `dist/`.

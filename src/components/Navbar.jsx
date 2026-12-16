@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import { gsap } from 'gsap';
 import { useNavigate } from 'react-router-dom'
+import InstallAppButton from './InstallAppButton'
 
 const Navbar = () => {
     const navigate = useNavigate();
@@ -29,6 +30,7 @@ const Navbar = () => {
   className="navbar-logo w-22 h-22 min-w-30 min-h-30 sm:w-56 sm:h-56"
 />
 <div className="navbar-button flex gap-2 sm:gap-3">
+  <InstallAppButton />
   <button className="flex items-center gap-2 bg-white/90 text-gray-800 font-semibold px-3 sm:px-5 py-2 sm:py-3 rounded-full shadow-lg hover:-translate-y-0.5 transition text-sm sm:text-base" onClick={() => navigate('/gita')}>
     <span>गीता पाठ</span><span aria-hidden="true">📖</span>
   </button>
