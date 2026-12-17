@@ -40,7 +40,7 @@ const KEY_SHLOKA_IDS = new Set([
   'BG15.15', 'BG16.21', 'BG17.3', 'BG18.46', 'BG18.66', 'BG18.78',
 ])
 
-const ILLUSTRATED_CHAPTERS = new Set([1, 2, 3, 4, 5, 6, 7, 8, 11, 12])
+const ILLUSTRATED_CHAPTERS = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18])
 
 const DEVANAGARI_DIGITS = ['०', '१', '२', '३', '४', '५', '६', '७', '८', '९']
 
